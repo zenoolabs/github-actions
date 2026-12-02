@@ -72,13 +72,14 @@ jobs:
 
           # Resolve the tag to scan: the input, or the first tag on the
           # newest-pushed image. An image can carry several tags, so take one.
+          # jq, not --query: text-output --query runs per page and picks a stale image.
           if [ -n "$TAG" ]; then
             SCAN_TAG="$TAG"
           else
             SCAN_TAG=$(aws ecr describe-images \
               --repository-name "$REPO" --region "$REGION" \
-              --query 'reverse(sort_by(imageDetails,&imagePushedAt))[0].imageTags' \
-              --output text | tr '\t' '\n' | head -n1)
+              --filter tagStatus=TAGGED --output json \
+              | jq -r '.imageDetails | sort_by(.imagePushedAt) | last | .imageTags[0] // empty')
           fi
           if [ -z "$SCAN_TAG" ] || [ "$SCAN_TAG" = "None" ]; then
             echo "No tag to scan in $REPO." >&2
